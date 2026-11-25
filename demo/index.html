@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>voxel-sprites · pixel art for any 2D game</title>
+  <meta name="description" content="Turn block models (yours, or MagicaVoxel's) into hand-shaded pixel-art sprite sheets, from every angle. Free and open source." />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header>
+    <div class="mark"><canvas id="logo" width="16" height="16"></canvas><span>voxel-sprites</span></div>
+    <nav><a href="#make">Make a sheet</a><a href="#use">Use it in code</a><a href="#how">How it works</a><a href="https://github.com/cameronspears/voxel-sprites">GitHub</a></nav>
+  </header>
+
+  <section class="hero">
+    <div class="copy">
+      <h1>Pixel art from every angle.<br /><span>No drawing.</span></h1>
+      <p>Build a model from blocks, in code or in <a href="https://ephtracy.github.io">MagicaVoxel</a>. voxel-sprites turns it into crisp, hand-shaded pixel sprites, turned any way you need, with shadows and colour swaps. Use them in a browser game, or download a sprite sheet for any engine.</p>
+      <div class="cta"><a class="button" href="#make">Make a sprite sheet</a><pre class="install"><code>npm i voxel-sprites three</code><button id="copy" aria-label="Copy install command">Copy</button></pre></div>
+    </div>
+    <figure class="stage">
+      <canvas id="scene"></canvas>
+      <figcaption><label>Time of day <input id="tod" type="range" min="0" max="1" step="0.01" value="0.3" /></label><span>Everything here is baked live from block models.</span></figcaption>
+    </figure>
+  </section>
+
+  <section id="make" class="make">
+    <div class="head"><h2>Make a sprite sheet</h2><p>Pick a model or drop in your own .vox file, set it up, and download a sheet in the TexturePacker format: Phaser and PixiJS load it as it is, and Godot, Unity and others through their TexturePacker importers. It all runs in your browser; nothing is uploaded.</p></div>
+    <div class="tool">
+      <div class="controls">
+        <div class="field"><span>Model</span><div id="models" class="models"></div>
+          <label id="drop" class="drop"><input id="file" type="file" accept=".vox" hidden /><b>Drop a .vox file</b> or click to choose one</label>
+          <p id="voxnote" class="note" hidden></p></div>
+        <div class="field"><span>Colour <output id="slotnote"></output></span><div id="swatches" class="swatches"></div></div>
+        <div class="field"><span>Angles <output id="facv"></output></span><input id="fac" type="range" min="0" max="5" step="1" value="3" /></div>
+        <div class="field"><span>Camera</span><div class="seg" id="view"><button data-v="0.5" class="on">Three-quarter</button><button data-v="1">Top-down</button></div></div>
+        <div class="field"><span>Shadows</span><div class="seg" id="shadow"><button data-v="merged" class="on">In the sprite</button><button data-v="separate">Separate</button><button data-v="none">None</button></div></div>
+        <label class="row"><input id="smooth" type="checkbox" checked /> Smooth shading</label>
+        <label class="row"><input id="outline" type="checkbox" checked /> Crisp outline</label>
+      </div>
+      <div class="output">
+        <div class="previews">
+          <div class="turn"><canvas id="turn"></canvas><span>Turning</span></div>
+          <div class="sheetbox"><canvas id="sheet"></canvas><span id="sheetinfo"></span></div>
+        </div>
+        <div class="downloads">
+          <button id="dlpng" class="button">Download sheet (.png)</button>
+          <button id="dljson" class="button ghost">Frame map (.json)</button>
+          <button id="dlvox" class="button ghost">Model (.vox)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="icons">
+    <div class="head"><h2>Icons, too</h2><p>Bake small things once for inventories, shops and menus. One model gives every colour.</p></div>
+    <canvas id="iconrow"></canvas>
+  </section>
+
+  <section id="use" class="use">
+    <div class="head"><h2>Use it in code</h2><p>Bake at load time in a browser game, or export sheets for anything else.</p></div>
+    <pre><code id="snippet"></code></pre>
+    <ul class="points">
+      <li><b>One block, one pixel.</b> Sprites come out at native size. Scale them up with smoothing off.</li>
+      <li><b>Colour swaps for free.</b> Paint with <code>SLOT.MAIN</code>, <code>DARK</code> and <code>LIGHT</code>, and every colour reuses one mesh.</li>
+      <li><b>MagicaVoxel in and out.</b> <code>readVox</code> loads whole scenes; <code>writeVox</code> saves code-built models to edit there.</li>
+      <li><b>Real daylight.</b> <code>lit: true</code> bakes morning, noon and evening. Blend the nearest two as the day passes.</li>
+    </ul>
+  </section>
+
+  <section id="how" class="how">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Mesh.</b> Only faces touching air are kept, and each corner darkens by its neighbours (ambient occlusion).</li>
+      <li><b>Shade.</b> Lighting goes through a five-shade ramp: warm highlights, cool shadows, the way pixel artists shade.</li>
+      <li><b>Project.</b> A three-quarter camera squashes the ground but not height, so sprites sit on a 2:1 map.</li>
+      <li><b>Finish.</b> A sunlit rim, a shaded underside, an optional outline, and a flat shadow cast along the sun.</li>
+    </ol>
+  </section>
+
+  <footer><span>MIT licence. Free for any project, including commercial ones.</span><span>Made for <a href="https://ground-rules-xi.vercel.app">Ground Rules</a></span></footer>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

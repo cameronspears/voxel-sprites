@@ -1,0 +1,59 @@
+{
+  "name": "voxel-sprites",
+  "version": "0.1.0",
+  "description": "Turn block models (yours, or MagicaVoxel's) into hand-shaded pixel-art sprites and sprite sheets, from every angle, with shadows and colour swaps.",
+  "keywords": [
+    "pixel-art",
+    "voxel",
+    "magicavoxel",
+    "vox",
+    "sprites",
+    "spritesheet",
+    "sprite-sheet",
+    "texturepacker",
+    "isometric",
+    "gamedev",
+    "three",
+    "canvas"
+  ],
+  "license": "MIT",
+  "author": "Cameron Spears",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cameronspears/voxel-sprites.git"
+  },
+  "homepage": "https://github.com/cameronspears/voxel-sprites#readme",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "dev": "vite demo --port 5201",
+    "build": "tsc -p . && tsc -p demo",
+    "test": "node --test test/*.test.mjs",
+    "build:demo": "vite build demo --outDir ../demo-dist --emptyOutDir --base ./",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "three": ">=0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
