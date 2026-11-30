@@ -5,7 +5,7 @@ Build a model from blocks, in code or in <a href="https://ephtracy.github.io">Ma
 
 <p align="center"><img src="media/village.gif" width="840" alt="A pixel-art village: cottages, trees, a well, villagers, hens and two cars driving round a dirt road, all baked from block models" /></p>
 
-<p align="center">Everything above is baked in the browser from block models.</p>
+<p align="center">Everything above is baked in the browser from block models. <a href="https://cameronspears.github.io/voxel-sprites/demo/"><b>Try the demo</b></a></p>
 
 ---
 
@@ -80,7 +80,9 @@ The demo page does all of this with buttons, no code needed: pick a model or dro
 
 ## The demo
 
-The [demo](demo) has the village above, the sprite sheet maker and the icon set. Run it with:
+The [demo](https://cameronspears.github.io/voxel-sprites/demo/) has the village above, the sprite sheet maker and the icon set. It runs in your browser, nothing to install.
+
+To change it, its code is in [`demo/`](demo). Run it on your own computer with:
 
 ```bash
 npm install
