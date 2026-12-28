@@ -2,7 +2,7 @@
 // to the published format, and check what comes back. Run with `npm test` (after `npm run build`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VoxelModel, readVox, writeVox, SLOT } from '../dist/index.js';
+import { VoxelModel, meshVoxels, readVox, writeVox, SLOT } from '../dist/index.js';
 
 // a .vox file from chunks: [id, contentBytes]
 const i32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
@@ -12,6 +12,39 @@ const tag = (t) => [...t].map((c) => c.charCodeAt(0));
 const chunk = (id, content) => [...tag(id), ...i32(content.length), ...i32(0), ...content];
 const file = (...chunks) => { const body = chunks.flat(); return new Uint8Array([...tag('VOX '), ...i32(150), ...tag('MAIN'), ...i32(0), ...i32(body.length), ...body]); };
 const blocks = (m) => { const out = []; m.each((x, y, z, c) => out.push([x, y, z, c].join())); return out.sort(); };
+
+test('editing a model updates its faces, colors, and bounds', () => {
+  const m = new VoxelModel();
+  const mesh = () => m.geometry([0xff0000], [0, 0, 0]);
+  assert.equal(mesh(), null);
+  m.set(0, 1, 0, SLOT.MAIN);
+  const red = mesh();
+  assert.equal(red.index.count, 36);
+  m.set(0, 1, 0, 0x00ff00);
+  assert.notDeepEqual(mesh().attributes.color.array, red.attributes.color.array);
+  m.set(1, 1, 0, SLOT.MAIN);
+  assert.equal(mesh().index.count, 60);
+  m.del(256, 0, 0); // outside the model, even though its packed key matches (0, 1, 0)
+  assert.equal(m.get(0, 1, 0), 0x00ff00);
+  m.del(0, 1, 0);
+  assert.deepEqual(m.min, [1, 1, 0]);
+  assert.equal(mesh().index.count, 36);
+  m.del(1, 1, 0);
+  assert.equal(mesh(), null);
+});
+
+test('sparse models keep the same faces and shading as a full scan', () => {
+  const m = new VoxelModel();
+  m.set(20, 7, 8, 0xff7722);
+  m.box(0, 0, 0, 2, 0, 1, 0xdddddd);
+  m.set(1, 1, 0, 0x456789);
+  const sparse = m.geometry([], [0, 0, 0], 3);
+  const full = meshVoxels({ x0: 0, y0: 0, z0: 0, x1: 21, y1: 8, z1: 9,
+    jitter: 0.07, grime: 3, get: (x, y, z) => m.get(x, y, z) });
+  for (const key of ['position', 'normal', 'color'])
+    assert.deepEqual(sparse.attributes[key].array, full.attributes[key].array);
+  assert.deepEqual(sparse.index.array, full.index.array);
+});
 
 test('round trip: a model written and read back is the same model', () => {
   const m = new VoxelModel();

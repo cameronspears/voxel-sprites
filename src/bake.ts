@@ -21,7 +21,7 @@ export interface Lit { imgs: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasEl
 export interface BakeOptions {
   /** The block that becomes the sprite's anchor. Default: the middle of the model's base. */
   pivot?: Vec3;
-  /** Colours for the palette slots (main, dark, light). See `palette()`. */
+  /** Colors for the palette slots (main, dark, light). See `palette()`. */
   palette?: readonly number[];
   /** How many angles to bake, evenly round the circle. Default 1. */
   facings?: number;
@@ -51,8 +51,11 @@ const DEFAULT_PALETTE = [0x4a78a8, 0x2e4a68, 0x5c96d2];
 let renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, sunLight: THREE.DirectionalLight;
 const mats = new Map<boolean, THREE.Material>();
 const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
-const meshes = new WeakMap<VoxelModel, Map<string, THREE.BufferGeometry | null>>();
-const shadowCache = new WeakMap<VoxelModel, Map<string, HTMLCanvasElement[]>>();
+const cache = new WeakMap<VoxelModel, {
+  version: number;
+  meshes: Map<string, THREE.BufferGeometry | null>;
+  shadows: Map<string, HTMLCanvasElement[]>;
+}>();
 
 function setup() {
   if (renderer) return;
@@ -80,6 +83,12 @@ const SHADOW = flatten(SUN);
 /** Bakes a block model into pixel sprites, one per facing (the first faces east, then clockwise on screen). */
 export function bake(model: VoxelModel, opts: BakeOptions = {}): Sprite[] {
   const vb = model;
+  let saved = cache.get(vb);
+  if (!saved || saved.version !== vb.version) {
+    saved?.meshes.forEach((geo) => geo?.dispose());
+    saved = { version: vb.version, meshes: new Map(), shadows: new Map() };
+    cache.set(vb, saved);
+  }
   if (!vb.m.size) { const blank = () => Object.assign(document.createElement('canvas'), { width: 1, height: 1 }); return Array.from({ length: opts.facings ?? 1 }, () => ({ img: blank(), ax: 0, ay: 0, shadow: blank() })); } // (nothing to draw)
   setup();
   const pivot = opts.pivot ?? [Math.round((vb.min[0] + vb.max[0] + 1) / 2), vb.min[1], Math.round((vb.min[2] + vb.max[2] + 1) / 2)];
@@ -87,11 +96,9 @@ export function bake(model: VoxelModel, opts: BakeOptions = {}): Sprite[] {
   let mat = mats.get(smooth);
   if (!mat) mats.set(smooth, (mat = rampify(new THREE.MeshLambertMaterial({ vertexColors: true }), smooth)));
   // build each model's mesh once and reuse it for every angle and tilt
-  const key = team.join() + pivot.join() + grime;
-  let byTeam = meshes.get(vb);
-  if (!byTeam) meshes.set(vb, (byTeam = new Map()));
-  let geo = byTeam.get(key);
-  if (geo === undefined) byTeam.set(key, (geo = vb.geometry(team, pivot, grime)));
+  const key = [team.join(), pivot.join(), grime].join('|');
+  let geo = saved.meshes.get(key);
+  if (geo === undefined) saved.meshes.set(key, (geo = vb.geometry(team, pivot, grime)));
   const n = opts.facings ?? 1;
   // canvas size: covers the model at any angle plus its shadow
   let R = 0;
@@ -109,11 +116,11 @@ export function bake(model: VoxelModel, opts: BakeOptions = {}): Sprite[] {
   if (n > 1) sunLight.position.copy(SUNS[1]).multiplyScalar(100);
   const mesh = new THREE.Mesh(geo ?? undefined, mat), shadow = new THREE.Mesh(geo ?? undefined, black);
   mesh.matrixAutoUpdate = false; shadow.matrixAutoUpdate = false;
-  // Every facing (and its shadow, unless another palette's copy already made it: a shadow has no colour)
+  // Every facing (and its shadow, unless another palette's copy already made it: a shadow has no color)
   // is drawn into its own cell of one big picture, and that is read back from the graphics card once.
   // Reading back after each drawing made the CPU wait on the GPU hundreds of times.
   const skey = [n, opts.yaw ?? 0, opts.tilt ? [opts.tilt.axis.x, opts.tilt.axis.y, opts.tilt.axis.z, opts.tilt.angle].join() : '', sc, pivot.join(), w, h, SQ].join('|');
-  let shadows = shadowCache.get(vb)?.get(skey);
+  let shadows = saved.shadows.get(skey);
   // (lit: per facing, three suns' pictures and two suns' shadows, after the plain pictures and shadows)
   const lit0 = n * (shadows ? 1 : 2), cells = lit0 + (opts.lit ? n * 5 : 0), cols = Math.max(1, Math.min(cells, Math.floor(4096 / w))), rows = Math.ceil(cells / cols);
   const AW = cols * w, AH = rows * h;
@@ -146,7 +153,7 @@ export function bake(model: VoxelModel, opts: BakeOptions = {}): Sprite[] {
   const whole = readBack(AW, AH);
   const edge = opts.outline ?? (n > 1 && sc === 1);
   const cut = (k: number, isShadow: boolean) => { const [x, y] = at(k); return finish(whole, AW, x, y, w, h, isShadow, edge); };
-  if (!shadows) { shadows = []; for (let i = 0; i < n; i++) shadows.push(cut(n + i, true)); let m = shadowCache.get(vb); if (!m) shadowCache.set(vb, (m = new Map())); m.set(skey, shadows); }
+  if (!shadows) { shadows = []; for (let i = 0; i < n; i++) shadows.push(cut(n + i, true)); saved.shadows.set(skey, shadows); }
   const out: Sprite[] = [];
   for (let i = 0; i < n; i++) {
     const sp: Sprite = { img: cut(i, false), ax: w / 2, ay: h / 2 + cy, shadow: shadows[i] };
@@ -183,7 +190,7 @@ function finish(src: Uint8ClampedArray, AW: number, x0: number, y0: number, w: n
 }
 
 // Pixel-art finishing: a gentle sunlit rim along the top edge and a slightly darker underside, using
-// the sprite's own colours so the edges stay natural (and, with `edge`, its outer pixels deepened).
+// the sprite's own colors so the edges stay natural (and, with `edge`, its outer pixels deepened).
 function edges(p: Uint8ClampedArray, w: number, h: number, edge: boolean) {
   const src = new Uint8ClampedArray(p);
   const a = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
