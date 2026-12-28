@@ -4,6 +4,10 @@ import { meshVoxels, dirty, LIN, type MeshRecord } from './mesh.js';
 
 export type Vec3 = [number, number, number];
 const N = 256;
+// key() packs one byte per axis. Read a coordinate without allocating a tuple.
+export const xOf = (key: number) => key & 255;
+export const yOf = (key: number) => (key >>> 8) & 255;
+export const zOf = (key: number) => key >>> 16;
 
 export class VoxelModel {
   /** The model's size limit each way, in blocks. */
@@ -59,7 +63,7 @@ export class VoxelModel {
   }
   /** Calls `f` for every block. */
   each(f: (x: number, y: number, z: number, c: number) => void) {
-    for (const [k, c] of this.m) f(k % N, Math.floor(k / N) % N, Math.floor(k / (N * N)), c);
+    this.m.forEach((c, k) => f(xOf(k), yOf(k), zOf(k), c));
   }
 
   // Match the dense loop's y, z, x order even when blocks were inserted out of order.

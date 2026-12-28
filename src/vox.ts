@@ -1,7 +1,7 @@
 // MagicaVoxel (.vox) files in and out, so models made in the most popular free voxel editor can be
 // baked, and models made in code can be opened and edited there. The format is public:
 // https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt
-import { VoxelModel } from './model.js';
+import { VoxelModel, xOf, yOf, zOf } from './model.js';
 
 /** MagicaVoxel's built-in palette, used when a file has none (entry i is colour index i; 0 is empty). */
 const DEFAULT_PALETTE: number[] = (() => {
@@ -89,19 +89,40 @@ export function readVox(data: ArrayBuffer | Uint8Array, opts: VoxReadOptions = {
 
 /** Writes a model as a MagicaVoxel .vox file, to open and edit there. Palette slots are written in `palette`'s colours. */
 export function writeVox(model: VoxelModel, palette: readonly number[] = [0x4a78a8, 0x2e4a68, 0x5c96d2]): Uint8Array {
-  const colours: number[] = [], index = new Map<number, number>(), vox: number[] = [];
-  const size = [0, 2, 1].map((k) => (model.m.size ? model.max[k] - model.min[k] + 1 : 1)); // (in MagicaVoxel's axes: x, depth, up)
-  model.each((x, y, z, c) => {
+  const count = model.m.size, bytes = count * 4;
+  // File and MAIN (20), SIZE (24), XYZI header and count (16), RGBA (1036).
+  const out = new Uint8Array(20 + 24 + 16 + bytes + 1036);
+  const view = new DataView(out.buffer);
+  let at = 0;
+  const i32 = (v: number) => { view.setUint32(at, v, true); at += 4; };
+  const id = (t: string) => { for (const ch of t) out[at++] = ch.charCodeAt(0); };
+  const chunk = (t: string, n: number) => { id(t); i32(n); i32(0); };
+
+  id('VOX '); i32(150); id('MAIN'); i32(0); i32(out.length - 20);
+  const lo = model.min, hi = model.max;
+  chunk('SIZE', 12);
+  for (const k of [0, 2, 1]) i32(count ? hi[k] - lo[k] + 1 : 1);
+
+  chunk('XYZI', 4 + bytes); i32(count);
+  const colours: number[] = [], index = new Map<number, number>();
+  model.m.forEach((c, key) => {
     if (c >= 1 && c <= 3) c = palette[c - 1];
     let i = index.get(c);
-    if (i === undefined) { if (colours.length === 255) throw new Error('writeVox: a .vox file holds at most 255 colours'); colours.push(c); index.set(c, (i = colours.length)); }
-    vox.push(x - model.min[0], model.max[2] - z, y - model.min[1], i);
+    if (i === undefined) {
+      if (colours.length === 255) throw new Error('writeVox: a .vox file holds at most 255 colours');
+      i = colours.push(c);
+      index.set(c, i);
+    }
+    // MagicaVoxel uses x, depth, up.
+    out[at++] = xOf(key) - lo[0];
+    out[at++] = hi[2] - zOf(key);
+    out[at++] = yOf(key) - lo[1];
+    out[at++] = i;
   });
-  const out: number[] = [], i32 = (v: number) => out.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255), id = (t: string) => { for (const ch of t) out.push(ch.charCodeAt(0)); };
-  const chunk = (t: string, n: number, fill: () => void) => { id(t); i32(n); i32(0); fill(); };
-  id('VOX '); i32(150); id('MAIN'); i32(0); i32(12 + 12 + 12 + vox.length + 4 + 12 + 1024);
-  chunk('SIZE', 12, () => size.forEach(i32));
-  chunk('XYZI', 4 + vox.length, () => { i32(vox.length / 4); for (const b of vox) out.push(b); });
-  chunk('RGBA', 1024, () => { for (let i = 0; i < 256; i++) { const c = colours[i] ?? 0; out.push((c >> 16) & 255, (c >> 8) & 255, c & 255, 255); } });
-  return new Uint8Array(out);
+  chunk('RGBA', 1024);
+  for (let i = 0; i < 256; i++) {
+    const c = colours[i] ?? 0;
+    out[at++] = c >> 16; out[at++] = c >> 8; out[at++] = c; out[at++] = 255;
+  }
+  return out;
 }
