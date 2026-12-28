@@ -24,7 +24,7 @@ It works two ways. In a **browser game**, bake sprites at load time and draw the
 ## Install
 
 ```bash
-npm install voxel-sprites three
+npm install https://github.com/cameronspears/voxel-sprites/releases/download/v0.1.2/voxel-sprites-0.1.2.tgz three
 ```
 
 [three.js](https://threejs.org) does the drawing while sprites bake, and is a peer dependency. Nothing else is needed at run time: sprites are plain canvases.
@@ -132,6 +132,17 @@ One sprite per facing. The first faces east and the rest go clockwise on screen.
 
 Call `bake` again after `set`, `box`, or `del` to update the sprites and their shadows.
 Changing only the palette reuses the same mesh.
+
+### Export time
+
+A million blocks took 99.398791 ms to export in 0.1.1 and 10.204458 ms in 0.1.2.
+Both versions produced the same 4,001,096 bytes. The new writer skips two
+temporary lists in memory.
+
+I tested both versions with [the same million-block cube](bench.mjs) on a
+16 GB Mac with Node 23.10.0. Each time is the median of 15 runs with the model bounds already known. The timer
+excludes disk writes. To try it, run `npm run build`, then
+`node --expose-gc bench.mjs --export`.
 
 ### Mesh build time
 

@@ -1,5 +1,21 @@
 // Run after building. A fresh model on each run keeps cached geometry out of the timings.
-import { VoxelModel } from './dist/index.js';
+import { VoxelModel, writeVox } from './dist/index.js';
+
+if (process.argv.includes('--export')) {
+  const model = new VoxelModel();
+  model.box(0, 0, 0, 99, 99, 99, (x, y, z) => 0x005500 + (x + 2 * y + 3 * z) % 119);
+  void model.min; // Measure export with the bounds already known.
+  const times = [];
+  for (let i = 0; i <= 15; i++) {
+    global.gc?.();
+    const start = performance.now();
+    const vox = writeVox(model);
+    if (i) times.push(performance.now() - start);
+    if (vox.length !== 4001096) throw new Error('Unexpected file size');
+  }
+  console.log('1,000,000 blocks', times.sort((a, b) => a - b)[7], 'ms');
+  process.exit(0);
+}
 
 function measure(name, runs, fill) {
   const times = [];

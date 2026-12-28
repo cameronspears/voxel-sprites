@@ -52,6 +52,18 @@ test('round trip: a model written and read back is the same model', () => {
   assert.deepEqual(blocks(readVox(writeVox(m))), blocks(m));
 });
 
+test('export preserves all three axes at the grid edges and checks the color limit', () => {
+  const m = new VoxelModel();
+  assert.equal(writeVox(m).length, 1096);
+  m.set(0, 255, 0, 0x112233);
+  m.set(255, 0, 255, 0x445566);
+  const vox = writeVox(m);
+  assert.deepEqual([...vox.slice(60, 68)], [0, 255, 255, 1, 255, 0, 0, 2]);
+  assert.deepEqual(blocks(readVox(vox)), blocks(m));
+  m.box(0, 0, 0, 255, 0, 0, x => 0x100 + x);
+  assert.throws(() => writeVox(m), /255 colours/);
+});
+
 test('palette slots are written in the palette and can be read back as slots', () => {
   const m = new VoxelModel(); m.box(0, 0, 0, 2, 0, 0, SLOT.MAIN);
   const vox = writeVox(m, [0x336699, 0x112233, 0x6699cc]);
