@@ -1,5 +1,11 @@
 # Changelog
 
+## December 28, 2026
+
+I retired Voxel Sprites and closed the hosted demo. Version 0.2.0 is the final
+release. Existing installs still work. You can [run the demo locally](README.md#the-demo)
+to make and download sprite sheets.
+
 ## 0.2.0
 
 - Read one animation frame at a time. `readVox(bytes)` opens frame 0. Use `readVox(bytes, { frame: 3 })` for frame 3.
