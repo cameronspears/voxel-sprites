@@ -178,10 +178,13 @@ Packs one bake's sprites, or several by name (`{ car: carSprites, tree: treeSpri
 
 | Export | What it does |
 |---|---|
-| `readVox(bytes, { slots? })` | Reads a .vox file. Scenes of several models are put together as MagicaVoxel shows them, moves and turns included. `slots` maps palette indexes to color slots, so a model can be baked in any color: `{ 9: SLOT.MAIN }`. |
+| `readVox(bytes, { slots?, frame? })` | Reads the visible objects in a .vox file and skips hidden layers. Use `slots` to map a palette index to a color slot, as in `{ 9: SLOT.MAIN }`. |
 | `writeVox(model, palette?)` | Writes a model as a .vox file, to open and edit in MagicaVoxel. |
 
-MagicaVoxel's z axis is up; here y is up. Models face east (+x): use `yaw` to turn one that faces another way.
+For animations, `readVox(bytes)` reads frame 0. Use `readVox(bytes, { frame: 3 })` for the fourth
+frame. Each object keeps its last saved shape and position until its next keyframe.
+
+MagicaVoxel uses z for height. Here, y is up. The renderer treats east (+x) as forward. Use `yaw` to turn the model.
 
 ### Helpers
 
