@@ -1,6 +1,6 @@
 {
   "name": "voxel-sprites",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn block models (yours, or MagicaVoxel's) into hand-shaded pixel-art sprites and sprite sheets, from every angle, with shadows and colour swaps.",
   "keywords": [
     "pixel-art",

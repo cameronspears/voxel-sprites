@@ -1,4 +1,4 @@
-// Turns a grid of coloured blocks into one mesh. Only faces that touch air are drawn, and each
+// Turns a grid of colored blocks into one mesh. Only faces that touch air are drawn, and each
 // corner is darkened by its neighbours (ambient occlusion) so the blocks read clearly.
 import * as THREE from 'three';
 
@@ -41,7 +41,7 @@ export function hash3(x: number, y: number, z: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
-/** Per corner, what's needed to recolour palette slots later without meshing again. */
+/** Per corner, what's needed to recolor palette slots later without meshing again. */
 export interface MeshRecord { slot: number[]; v: number[]; l: number[]; d: number[] }
 
 export interface MeshOptions {
@@ -56,15 +56,17 @@ export interface MeshOptions {
   /** Walls darken with dirt toward the ground, over this many blocks. Default 0 (clean). */
   grime?: number;
   record?: MeshRecord;
+  /** For sparse models, visit only occupied positions within the range, once each. */
+  each?: (visit: (x: number, y: number, z: number) => void) => void;
 }
 
-// Dirt on a wall: the colour (linear, already lit by its block's brightness) pulled toward mud
+// Dirt on a wall: the color (linear, already lit by its block's brightness) pulled toward mud
 const MUD = [LIN[0x4a], LIN[0x40], LIN[0x32]];
 export function dirty(r: number, g: number, b: number, d: number): V3 {
   return d ? [r + (MUD[0] - r) * d, g + (MUD[1] - g) * d, b + (MUD[2] - b) * d] : [r, g, b];
 }
 
-/** Builds a mesh from blocks, with per-corner ambient occlusion baked into the vertex colours. */
+/** Builds a mesh from blocks, with per-corner ambient occlusion baked into the vertex colors. */
 export function meshVoxels(o: MeshOptions): THREE.BufferGeometry | null {
   const s = o.scale ?? 1;
   const off = o.offset ?? [0, 0, 0];
@@ -72,38 +74,40 @@ export function meshVoxels(o: MeshOptions): THREE.BufferGeometry | null {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
   const g = o.get;
   const ao = [0, 0, 0, 0];
-  for (let y = o.y0; y < o.y1; y++)
-    for (let z = o.z0; z < o.z1; z++)
-      for (let x = o.x0; x < o.x1; x++) {
-        const c = g(x, y, z);
-        if (!c) continue;
-        const v = 1 - jit / 2 + jit * hash3(x, y, z);
-        const r = LIN[(c >> 16) & 255] * v, gg = LIN[(c >> 8) & 255] * v, b = LIN[c & 255] * v;
-        const dirt = o.grime ? Math.max(0, 1 - (y - o.y0 + hash3(x, 7, z) * 1.5) / o.grime) * 0.38 : 0; // (ragged, as splashed up)
-        for (let f = 0; f < 6; f++) {
-          const F = FACES[f];
-          if (g(x + F.n[0], y + F.n[1], z + F.n[2])) continue;
-          const offs = AO_OFF[f];
-          for (let k = 0; k < 4; k++) {
-            const [s1, s2, cr] = offs[k];
-            const a = g(x + s1[0], y + s1[1], z + s1[2]) ? 1 : 0;
-            const bb = g(x + s2[0], y + s2[1], z + s2[2]) ? 1 : 0;
-            const cc = g(x + cr[0], y + cr[1], z + cr[2]) ? 1 : 0;
-            ao[k] = a && bb ? 0 : 3 - (a + bb + cc);
-          }
-          const base = pos.length / 3, d = F.n[1] ? 0 : dirt, [R, G, B] = dirty(r, gg, b, d); // (walls only: roofs stay clean)
-          for (let k = 0; k < 4; k++) {
-            const vv = F.v[k];
-            pos.push((x + vv[0]) * s + off[0], (y + vv[1]) * s + off[1], (z + vv[2]) * s + off[2]);
-            nor.push(F.n[0], F.n[1], F.n[2]);
-            const l = AO[ao[k]];
-            col.push(R * l, G * l, B * l);
-            if (o.record) { o.record.slot.push(c >= 1 && c <= 3 ? c : 0); o.record.v.push(v); o.record.l.push(l); o.record.d.push(d); }
-          }
-          if (ao[0] + ao[2] < ao[1] + ao[3]) idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
-          else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-        }
+  const block = (x: number, y: number, z: number) => {
+    const c = g(x, y, z);
+    if (!c) return;
+    const v = 1 - jit / 2 + jit * hash3(x, y, z);
+    const r = LIN[(c >> 16) & 255] * v, gg = LIN[(c >> 8) & 255] * v, b = LIN[c & 255] * v;
+    const dirt = o.grime ? Math.max(0, 1 - (y - o.y0 + hash3(x, 7, z) * 1.5) / o.grime) * 0.38 : 0; // (ragged, as splashed up)
+    for (let f = 0; f < 6; f++) {
+      const F = FACES[f];
+      if (g(x + F.n[0], y + F.n[1], z + F.n[2])) continue;
+      const offs = AO_OFF[f];
+      for (let k = 0; k < 4; k++) {
+        const [s1, s2, cr] = offs[k];
+        const a = g(x + s1[0], y + s1[1], z + s1[2]) ? 1 : 0;
+        const bb = g(x + s2[0], y + s2[1], z + s2[2]) ? 1 : 0;
+        const cc = g(x + cr[0], y + cr[1], z + cr[2]) ? 1 : 0;
+        ao[k] = a && bb ? 0 : 3 - (a + bb + cc);
       }
+      const base = pos.length / 3, d = F.n[1] ? 0 : dirt, [R, G, B] = dirty(r, gg, b, d); // (walls only: roofs stay clean)
+      for (let k = 0; k < 4; k++) {
+        const vv = F.v[k];
+        pos.push((x + vv[0]) * s + off[0], (y + vv[1]) * s + off[1], (z + vv[2]) * s + off[2]);
+        nor.push(F.n[0], F.n[1], F.n[2]);
+        const l = AO[ao[k]];
+        col.push(R * l, G * l, B * l);
+        if (o.record) { o.record.slot.push(c >= 1 && c <= 3 ? c : 0); o.record.v.push(v); o.record.l.push(l); o.record.d.push(d); }
+      }
+      if (ao[0] + ao[2] < ao[1] + ao[3]) idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+      else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  };
+  if (o.each) o.each(block);
+  else for (let y = o.y0; y < o.y1; y++)
+    for (let z = o.z0; z < o.z1; z++)
+      for (let x = o.x0; x < o.x1; x++) block(x, y, z);
   if (!pos.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

@@ -1,7 +1,7 @@
 <h1 align="center">voxel-sprites</h1>
 
 <p align="center"><b>Pixel art from every angle. No drawing.</b><br />
-Build a model from blocks, in code or in <a href="https://ephtracy.github.io">MagicaVoxel</a>, and get crisp, hand-shaded pixel sprites back: turned any way you need, with shadows, colour swaps and a sun that moves through the day.</p>
+Build a model from blocks, in code or in <a href="https://ephtracy.github.io">MagicaVoxel</a>, and get crisp, hand-shaded pixel sprites back: turned any way you need, with shadows, color swaps and a sun that moves through the day.</p>
 
 <p align="center"><img src="media/village.gif" width="840" alt="A pixel-art village: cottages, trees, a well, villagers, hens and two cars driving round a dirt road, all baked from block models" /></p>
 
@@ -11,11 +11,11 @@ Build a model from blocks, in code or in <a href="https://ephtracy.github.io">Ma
 
 ## Who it's for
 
-- **Developers who can't draw.** Build a model once and get matching art for every direction, size and colour.
+- **Developers who can't draw.** Build a model once and get matching art for every direction, size and color.
 - **Voxel artists.** Load your MagicaVoxel files and get pixel sprites without redrawing anything.
-- **Any 2D game with angles:** farming and life sims, city builders, dungeon crawlers, tower defence, racing, strategy.
+- **Any 2D game with angles:** farming and life sims, city builders, dungeon crawlers, tower defense, racing, strategy.
 - **Procedural games.** Generate 500 houses or creatures in code, and they all come out in one consistent style.
-- **Icons.** Inventory items, shop goods and menu pictures, in every colour from one model.
+- **Icons.** Inventory items, shop goods and menu pictures, in every color from one model.
 
 It works two ways. In a **browser game**, bake sprites at load time and draw them with Canvas, PixiJS or Phaser. For **any other engine**, export a sprite sheet and its frame map in the TexturePacker format: Phaser and PixiJS load it as it is, and Godot, Unity and others load it through their TexturePacker importers.
 
@@ -33,13 +33,19 @@ npm install voxel-sprites three
 
 ### From a MagicaVoxel file
 
+Put `car.vox` next to your page and add a `<canvas>` element.
+
 ```ts
 import { readVox, bake, facing } from 'voxel-sprites';
 
 const model = readVox(await (await fetch('car.vox')).arrayBuffer());
 const sprites = bake(model, { facings: 16 });
 
-// every frame: draw the sprite that faces the way the car is heading
+const canvas = document.querySelector('canvas');
+if (!canvas) throw new Error('Add a canvas to the page.');
+const ctx = canvas.getContext('2d');
+if (!ctx) throw new Error('This browser needs a 2D canvas.');
+const x = 100, y = 75, heading = 0;
 ctx.imageSmoothingEnabled = false;
 const sp = facing(sprites, heading);      // radians: 0 = east, clockwise on screen
 ctx.globalAlpha = 0.3;
@@ -54,13 +60,13 @@ ctx.drawImage(sp.img, x - sp.ax, y - sp.ay);
 import { VoxelModel, SLOT, bake, palette } from 'voxel-sprites';
 
 const car = new VoxelModel();                // faces east (+x); y is up
-car.box(0, 1, 0, 13, 3, 6, SLOT.MAIN);       // the body, in the palette's main colour
-car.box(3, 4, 0, 10, 6, 6, SLOT.MAIN);       // the cabin
-car.box(3, 6, 0, 10, 6, 6, SLOT.LIGHT);      // the roof, a lighter shade
-for (const x of [2, 10]) for (const z of [-1, 7]) car.box(x, 0, z, x + 1, 1, z, 0x1c1d20); // wheels
+car.box(0, 1, 1, 13, 3, 7, SLOT.MAIN);       // the body, in the palette's main color
+car.box(3, 4, 1, 10, 6, 7, SLOT.MAIN);       // the cabin
+car.box(3, 6, 1, 10, 6, 7, SLOT.LIGHT);      // the roof, a lighter shade
+for (const x of [2, 10]) for (const z of [0, 8]) car.box(x, 0, z, x + 1, 1, z, 0x1c1d20); // wheels
 
 const red = bake(car, { facings: 16, palette: palette(0xa0463a) });
-const teal = bake(car, { facings: 16, palette: palette(0x3a8a8a) }); // cheap: same mesh, new colours
+const teal = bake(car, { facings: 16, palette: palette(0x3a8a8a) }); // cheap: same mesh, new colors
 ```
 
 ### A sprite sheet for any engine
@@ -68,15 +74,15 @@ const teal = bake(car, { facings: 16, palette: palette(0x3a8a8a) }); // cheap: s
 ```ts
 import { spriteSheet } from 'voxel-sprites';
 
-const { image, data } = spriteSheet({ car: red, villager: villagerSprites }, { image: 'units.png' });
+const { image, data } = spriteSheet({ red, teal }, { image: 'units.png' });
 // image: one canvas with every frame, trimmed and packed. Save it as units.png.
 // data: the frame map (TexturePacker JSON Hash). Save it as units.json.
-// Frames are named car_0, car_1, … villager_0, … (0 faces east, then clockwise), each with its anchor.
+// Frames are named red_0, red_1, … teal_0, … (0 faces east, then clockwise), each with its anchor.
 ```
 
-The demo page does all of this with buttons, no code needed: pick a model or drop in a .vox file, set the angles and colours, and download the sheet.
+The demo page does all of this with buttons, no code needed: pick a model or drop in a .vox file, set the angles and colors, and download the sheet.
 
-<p align="center"><img src="media/icons.png" width="696" alt="Inventory icons baked from block models: a sword, potions, gems, a chest, a mushroom and a crate, and one gem model in seven colours" /></p>
+<p align="center"><img src="media/icons.png" width="696" alt="Inventory icons baked from block models: a sword, potions, gems, a chest, a mushroom and a crate, and one gem model in seven colors" /></p>
 
 ## The demo
 
@@ -95,15 +101,15 @@ Then open http://localhost:5201.
 
 ### `new VoxelModel()`
 
-A sparse grid of blocks, up to 256 each way. A colour is `0xRRGGBB`, or a palette slot.
+A sparse grid of blocks, up to 256 each way. A color is `0xRRGGBB`, or a palette slot.
 
 | Method | What it does |
 |---|---|
-| `set(x, y, z, colour)` | Places one block. |
-| `box(x0, y0, z0, x1, y1, z1, colour)` | Fills a box, both corners included. `colour` can be a function `(x, y, z) => colour`; return `0` to leave a gap. |
-| `get(x, y, z)` | The block's colour, or `0` if empty. |
+| `set(x, y, z, color)` | Places one block. |
+| `box(x0, y0, z0, x1, y1, z1, color)` | Fills a box, both corners included. `color` can be a function `(x, y, z) => color`; return `0` to leave a gap. |
+| `get(x, y, z)` | The block's color, or `0` if empty. |
 | `del(x, y, z)` | Removes a block. |
-| `each(fn)` | Calls `fn(x, y, z, colour)` for every block. |
+| `each(fn)` | Calls `fn(x, y, z, color)` for every block. |
 | `min`, `max` | The block bounds used so far. |
 
 ### `bake(model, options?)` → `Sprite[]`
@@ -113,7 +119,7 @@ One sprite per facing. The first faces east and the rest go clockwise on screen.
 | Option | Default | What it does |
 |---|---|---|
 | `facings` | `1` | How many angles to bake, evenly round the circle. |
-| `palette` | blue | Colours for the three slots: `[main, dark, light]`. See `palette()`. |
+| `palette` | blue | Colors for the three slots: `[main, dark, light]`. See `palette()`. |
 | `pivot` | middle of the base | The block that becomes the sprite's anchor (`ax`, `ay`). |
 | `lit` | `false` | Also bake under the morning, noon and evening suns. See `Sprite.lit`. |
 | `yaw` | `0` | Turns the model, in radians, before baking. Use `Math.PI / 4` for buildings on a diamond grid. |
@@ -124,7 +130,17 @@ One sprite per facing. The first faces east and the rest go clockwise on screen.
 | `outline` | turning things | Deepens the outer pixels for a crisp edge. On by default when `facings > 1` at full size. |
 | `grime` | `0` | Walls darken with dirt towards the ground, over this many blocks. |
 
-Bakes are cached per model, so baking again in another colour is cheap.
+Call `bake` again after `set`, `box`, or `del` to update the sprites and their shadows.
+Changing only the palette reuses the same mesh.
+
+### Mesh build time
+
+On a 16 GB Mac with Node 23.10.0, a diagonal line of 256 blocks took 265.76 ms to
+mesh in 0.1.0 and 1.257 ms in 0.1.1. A solid 32 × 32 × 32 cube took about 8 ms in both.
+Sparse models gain the most because the builder skips empty space.
+
+These medians cover the mesh only. After one warm-up, I timed the line seven times and the cube eleven times.
+Run `npm run build`, then `node bench.mjs` to [time both shapes](bench.mjs).
 
 ### `Sprite`
 
@@ -151,7 +167,7 @@ Packs one bake's sprites, or several by name (`{ car: carSprites, tree: treeSpri
 
 | Export | What it does |
 |---|---|
-| `readVox(bytes, { slots? })` | Reads a .vox file. Scenes of several models are put together as MagicaVoxel shows them, moves and turns included. `slots` maps palette indexes to colour slots, so a model can be baked in any colour: `{ 9: SLOT.MAIN }`. |
+| `readVox(bytes, { slots? })` | Reads a .vox file. Scenes of several models are put together as MagicaVoxel shows them, moves and turns included. `slots` maps palette indexes to color slots, so a model can be baked in any color: `{ 9: SLOT.MAIN }`. |
 | `writeVox(model, palette?)` | Writes a model as a .vox file, to open and edit in MagicaVoxel. |
 
 MagicaVoxel's z axis is up; here y is up. Models face east (+x): use `yaw` to turn one that faces another way.
@@ -161,23 +177,23 @@ MagicaVoxel's z axis is up; here y is up. Models face east (+x): use `yaw` to tu
 | Export | What it does |
 |---|---|
 | `facing(sprites, angle)` | The sprite nearest a heading in radians (0 = east, clockwise on screen). |
-| `SLOT.MAIN`, `SLOT.DARK`, `SLOT.LIGHT` | Colour slots to paint with. |
-| `palette(colour)` | A three-colour palette (main, dark, light) from one colour. |
-| `scaleColor(colour, k)` | A colour made darker (`k < 1`) or lighter (`k > 1`). |
+| `SLOT.MAIN`, `SLOT.DARK`, `SLOT.LIGHT` | Color slots to paint with. |
+| `palette(color)` | A three-color palette (main, dark, light) from one color. |
+| `scaleColor(color, k)` | A color made darker (`k < 1`) or lighter (`k > 1`). |
 | `SUNS` | The morning, noon and evening sun directions, for working out where shadows fall. |
 | `meshVoxels(options)`, `rampify(material)` | The lower-level pieces, for rendering blocks in 3D yourself. |
 
 ## How it works
 
-1. **Mesh.** Only faces that touch air are kept, and each corner darkens by how many neighbours crowd it (ambient occlusion).
+1. **Mesh.** Only faces that touch air are kept, and each corner darkens by how many neighbors crowd it (ambient occlusion).
 2. **Shade.** A three.js material has its lighting swapped for a five-shade ramp, the way pixel artists shade: warm highlights, cool shadows.
 3. **Project.** A three-quarter camera squashes the ground but not height, so sprites sit on a 2:1 map. Shadows are the model flattened along the sun.
 4. **Finish.** Every angle draws into one image, which is read back from the GPU once. Each cell then gets a sunlit rim on top, a shaded underside and, optionally, an outline.
 
-## Made for Ground Rules
+## Origin
 
 voxel-sprites was pulled out of [Ground Rules](https://ground-rules-xi.vercel.app), a browser strategy game whose units, buildings and trees are all baked this way.
 
-## Licence
+## License
 
 [MIT](LICENSE) © Cameron Spears. Free for any project, including commercial ones.
