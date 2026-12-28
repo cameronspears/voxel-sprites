@@ -93,6 +93,55 @@ test('scenes: each model is moved and turned as MagicaVoxel shows it', () => {
   assert.deepEqual(blocks(m), ['0,0,0,16711680', '0,0,1,16711680', '0,0,2,16711680', '10,0,1,16711680', '11,0,1,16711680', '9,0,1,16711680'].sort());
 });
 
+const block = (color) => [
+  chunk('SIZE', [...i32(1), ...i32(1), ...i32(1)]),
+  chunk('XYZI', [...i32(1), 0, 0, 0, color]),
+];
+const transform = (id, child, layer = -1, attrs = {}, frames = [{}]) =>
+  chunk('nTRN', [...i32(id), ...dict(attrs), ...i32(child), ...i32(-1), ...i32(layer), ...i32(frames.length), ...frames.flatMap(dict)]);
+const shape = (id, keys) =>
+  chunk('nSHP', [...i32(id), ...dict({}), ...i32(keys.length), ...keys.flatMap(([model, frame]) => [...i32(model), ...dict({ _f: frame })])]);
+
+test('hidden objects and layers stay out of the model and its bounds', () => {
+  const scene = file(...block(1), transform(0, 1),
+    chunk('nGRP', [...i32(1), ...dict({}), ...i32(3), ...i32(2), ...i32(4), ...i32(6)]),
+    transform(2, 3, 0), shape(3, [[0, '0']]),
+    transform(4, 5, 1, {}, [{ _t: '300 0 0' }]), shape(5, [[0, '0']]),
+    transform(6, 7, 0, { _hidden: '1' }, [{ _t: '10 0 0' }]), shape(7, [[0, '0']]),
+    chunk('LAYR', [...i32(1), ...dict({ _hidden: '1' }), ...i32(-1)]));
+  assert.deepEqual(blocks(readVox(scene)), ['0,0,0,16777215']);
+});
+
+test('selects one animation frame in old packs and holds each scene key until the next one', () => {
+  const models = [...block(1), ...block(2)];
+  const pack = file(chunk('PACK', i32(2)), ...models);
+  const opts = { slots: { 1: SLOT.MAIN, 2: SLOT.DARK } };
+  assert.equal(readVox(pack, opts).get(0, 0, 0), SLOT.MAIN);
+  assert.equal(readVox(pack, { ...opts, frame: 1 }).get(0, 0, 0), SLOT.DARK);
+  const scene = file(...models, transform(0, 1),
+    chunk('nGRP', [...i32(1), ...dict({}), ...i32(2), ...i32(2), ...i32(4)]),
+    transform(2, 3), shape(3, [[0, '0']]),
+    transform(4, 5, 0, {}, [{ _f: '0', _t: '1 0 0' }, { _f: '2', _t: '4 0 0' }]),
+    shape(5, [[0, '0'], [1, '3']]));
+  for (const [frame, x, color] of [[0, 1, SLOT.MAIN], [2, 4, SLOT.MAIN], [3, 4, SLOT.DARK], [9, 4, SLOT.DARK]]) {
+    const m = readVox(scene, { ...opts, frame });
+    assert.equal(m.m.size, 2);
+    assert.equal(m.get(x, 0, 0), color);
+  }
+  assert.throws(() => readVox(pack, { frame: -1 }), /frame/);
+});
+
+test('stops at damaged chunks and broken scene links instead of returning a partial model', () => {
+  const model = block(1);
+  for (const broken of [
+    file(...model).slice(0, -1), file(model[0]), file(...model, chunk('RGBA', [1])),
+    file(model[0], chunk('XYZI', [...i32(2), 0, 0, 0, 1])),
+    file(...model, chunk('PACK', i32(2))), file(...model, chunk('nGRP', [...i32(0), ...i32(-1)])),
+    file(...model, transform(0, 1)), file(...model, transform(0, 0)),
+    file(...model, transform(0, 1), shape(1, [[2, '0']])),
+  ]) assert.throws(() => readVox(broken), /missing or damaged/);
+});
+
 test('rejects files that are not .vox, and models too big to bake', () => {
   assert.throws(() => readVox(new Uint8Array(40)), /not a MagicaVoxel/);
   const big = file(chunk('SIZE', [...i32(1), ...i32(1), ...i32(1)]), chunk('XYZI', [...i32(1), 0, 0, 0, 1]), chunk('SIZE', [...i32(1), ...i32(1), ...i32(1)]), chunk('XYZI', [...i32(1), 0, 0, 0, 1]),

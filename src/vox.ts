@@ -15,6 +15,8 @@ const DEFAULT_PALETTE: number[] = (() => {
 })();
 
 export interface VoxReadOptions {
+  /** Show the last keyframe at or before this frame. Defaults to 0. */
+  frame?: number;
   /** Colour indexes (1–255, as numbered in MagicaVoxel's palette) to bake in a palette slot instead, e.g. `{ 9: SLOT.MAIN }`. */
   slots?: Record<number, number>;
 }
@@ -26,53 +28,160 @@ const apply = (m: Mat, v: number[]) => [0, 1, 2].map((r) => m[r * 3] * v[0] + m[
 // A packed rotation: bits 0-1 and 2-3 say which column is non-zero in rows 0 and 1, bits 4-6 the signs of rows 0-2
 function rotation(b: number): Mat {
   const i0 = b & 3, i1 = (b >> 2) & 3, i2 = 3 - i0 - i1, m = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  checkVox(Number.isInteger(b) && b >= 0 && b < 128 && i0 < 3 && i1 < 3 && i0 !== i1, 'rotation');
   m[i0] = b & 16 ? -1 : 1; m[3 + i1] = b & 32 ? -1 : 1; m[6 + i2] = b & 64 ? -1 : 1;
   return m;
 }
 
-/** Reads a MagicaVoxel .vox file into a model. A scene of several models is put together as MagicaVoxel shows it. */
+type Attributes = Record<string, string>;
+type SceneNode =
+  | { kind: 'nTRN'; child: number; layer: number; hidden: boolean; r: Mat; t: number[] }
+  | { kind: 'nGRP'; children: number[] }
+  | { kind: 'nSHP'; model: number };
+
+function checkVox(ok: unknown, part: string): asserts ok {
+  if (!ok) throw new Error('readVox: missing or damaged ' + part);
+}
+
+// A bad length must never move the cursor backwards or into the next chunk.
+function chunkReader(bytes: Uint8Array, dv: DataView, id: string, pos: number, end: number) {
+  const int = () => {
+    checkVox(pos + 4 <= end, id);
+    const value = dv.getInt32(pos, true);
+    pos += 4;
+    return value;
+  };
+  const count = () => {
+    const n = int();
+    checkVox(n >= 0 && n <= (end - pos) / 4, id);
+    return n;
+  };
+  const str = () => {
+    const n = int();
+    checkVox(n >= 0 && pos + n <= end, id);
+    const s = new TextDecoder().decode(bytes.subarray(pos, pos + n));
+    pos += n;
+    return s;
+  };
+  const dict = () => {
+    const d: Attributes = Object.create(null);
+    for (let n = count(); n > 0; n--) d[str()] = str();
+    return d;
+  };
+  return { int, count, dict };
+}
+
+// Both transforms and shapes can have keyframes. Use the latest key up to
+// the requested frame, or the first key if the animation starts later.
+function keyframe(r: ReturnType<typeof chunkReader>, kind: 'nTRN' | 'nSHP', frame: number) {
+  const count = r.count();
+  checkVox(count > 0, kind);
+  type Key = { index: number; attrs: Attributes; model: number };
+  let first: Key | undefined, latest: Key | undefined;
+  for (let i = 0; i < count; i++) {
+    const model = kind === 'nSHP' ? r.int() : 0;
+    const attrs = r.dict(), index = Number(attrs._f ?? i);
+    checkVox(Number.isSafeInteger(index) && index >= 0, kind);
+    const key = { index, attrs, model };
+    if (!first || index < first.index) first = key;
+    if (index <= frame && (!latest || index > latest.index)) latest = key;
+  }
+  return latest ?? first!;
+}
+
+/** Read visible models from a MagicaVoxel scene at one frame. */
 export function readVox(data: ArrayBuffer | Uint8Array, opts: VoxReadOptions = {}): VoxelModel {
+  const frame = opts.frame ?? 0;
+  if (!Number.isSafeInteger(frame) || frame < 0) throw new Error('readVox: choose a whole frame number starting at 0');
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (o: number) => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
   if (bytes.length < 20 || tag(0) !== 'VOX ') throw new Error('readVox: not a MagicaVoxel .vox file');
+  checkVox(tag(8) === 'MAIN' && dv.getInt32(12, true) === 0 && dv.getInt32(16, true) === bytes.length - 20, 'MAIN chunk');
+
   const sizes: number[][] = [], voxels: Uint8Array[] = [];
   let palette = DEFAULT_PALETTE;
-  const nodes = new Map<number, { kind: string; child?: number; children?: number[]; models?: number[]; r?: Mat; t?: number[] }>();
-  // a chunk's content is read with a small cursor
-  const reader = (o: number) => {
-    const int = () => { const v = dv.getInt32(o, true); o += 4; return v; };
-    const str = () => { const n = int(), s = new TextDecoder().decode(bytes.subarray(o, o + n)); o += n; return s; };
-    const dict = () => { const d: Record<string, string> = {}; for (let n = int(); n > 0; n--) { const k = str(); d[k] = str(); } return d; };
-    return { int, dict };
-  };
-  // walk the chunks inside MAIN (they're all flat: MAIN is the only parent)
-  for (let o = 20; o + 12 <= bytes.length;) {
-    const id = tag(o), n = dv.getInt32(o + 4, true), kids = dv.getInt32(o + 8, true), c = o + 12, r = reader(c);
-    if (id === 'SIZE') sizes.push([r.int(), r.int(), r.int()]);
-    else if (id === 'XYZI') { const count = r.int(); voxels.push(bytes.subarray(c + 4, c + 4 + count * 4)); }
-    else if (id === 'RGBA') { palette = [0]; for (let i = 0; i < 255; i++) palette.push((bytes[c + i * 4] << 16) | (bytes[c + i * 4 + 1] << 8) | bytes[c + i * 4 + 2]); }
-    else if (id === 'nTRN') {
-      const nid = r.int(); r.dict(); const child = r.int(); r.int(); r.int(); const frames = r.int(), f = frames > 0 ? r.dict() : {};
-      nodes.set(nid, { kind: 'trn', child, r: f._r ? rotation(+f._r) : IDENTITY, t: f._t ? f._t.split(' ').map(Number) : [0, 0, 0] });
-    } else if (id === 'nGRP') { const nid = r.int(); r.dict(); const children: number[] = []; for (let k = r.int(); k > 0; k--) children.push(r.int()); nodes.set(nid, { kind: 'grp', children }); }
-    else if (id === 'nSHP') { const nid = r.int(); r.dict(); const models: number[] = []; for (let k = r.int(); k > 0; k--) { models.push(r.int()); r.dict(); } nodes.set(nid, { kind: 'shp', models }); }
-    o = id === 'MAIN' ? c + n : c + n + kids;
+  let pack: number | undefined;
+  const nodes = new Map<number, SceneNode>(), hiddenLayers = new Set<number>();
+  for (let o = 20; o < bytes.length;) {
+    checkVox(o + 12 <= bytes.length, 'chunk header');
+    const id = tag(o), n = dv.getInt32(o + 4, true), kids = dv.getInt32(o + 8, true);
+    const c = o + 12, end = c + n;
+    checkVox(n >= 0 && kids >= 0 && end + kids <= bytes.length, 'chunk length');
+    const r = chunkReader(bytes, dv, id, c, end);
+    if (id === 'PACK') {
+      pack = r.int();
+      checkVox(pack > 0, 'PACK');
+    } else if (id === 'SIZE') {
+      const size = [r.int(), r.int(), r.int()];
+      checkVox(sizes.length === voxels.length && size.every(v => v > 0), 'SIZE');
+      sizes.push(size);
+    } else if (id === 'XYZI') {
+      const size = sizes[voxels.length], count = r.count();
+      checkVox(size && n === 4 + count * 4, 'XYZI');
+      const v = bytes.subarray(c + 4, end);
+      for (let i = 0; i < v.length; i += 4) {
+        checkVox(v[i] < size[0] && v[i + 1] < size[1] && v[i + 2] < size[2] && v[i + 3] !== 0, 'voxel');
+      }
+      voxels.push(v);
+    } else if (id === 'RGBA') {
+      checkVox(n === 1024, 'palette');
+      palette = [0];
+      for (let i = c; i < end - 4; i += 4) palette.push((bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]);
+    } else if (id === 'LAYR') {
+      const layer = r.int();
+      if (r.dict()._hidden === '1') hiddenLayers.add(layer);
+    } else if (id === 'nTRN' || id === 'nGRP' || id === 'nSHP') {
+      const nid = r.int(), attrs = r.dict();
+      checkVox(!nodes.has(nid), 'scene node');
+      if (id === 'nTRN') {
+        const child = r.int();
+        r.int(); // reserved
+        const layer = r.int(), f = keyframe(r, id, frame).attrs;
+        const t = f._t ? f._t.trim().split(/\s+/).map(Number) : [0, 0, 0];
+        checkVox(t.length === 3 && t.every(Number.isSafeInteger), 'translation');
+        nodes.set(nid, { kind: id, child, layer, hidden: attrs._hidden === '1', r: f._r ? rotation(+f._r) : IDENTITY, t });
+      } else if (id === 'nGRP') {
+        const children = Array.from({ length: r.count() }, r.int);
+        nodes.set(nid, { kind: id, children });
+      } else {
+        nodes.set(nid, { kind: id, model: keyframe(r, id, frame).model });
+      }
+    }
+    o = end + kids;
   }
-  // every voxel in world space (MagicaVoxel's: z up)
+  checkVox(sizes.length === voxels.length, 'XYZI');
+  checkVox(pack === undefined || pack === voxels.length, 'PACK');
+
+  // Every visible voxel in world space (MagicaVoxel's z points up).
   const out: [number, number, number, number][] = [];
   const place = (m: number, rot: Mat, t: number[]) => {
+    checkVox(sizes[m], 'model');
     const [sx, sy, sz] = sizes[m], v = voxels[m], h = [Math.floor(sx / 2), Math.floor(sy / 2), Math.floor(sz / 2)];
-    for (let i = 0; i < v.length; i += 4) { const p = apply(rot, [v[i] - h[0], v[i + 1] - h[1], v[i + 2] - h[2]]); out.push([p[0] + t[0], p[1] + t[1], p[2] + t[2], v[i + 3]]); }
+    for (let i = 0; i < v.length; i += 4) {
+      const p = apply(rot, [v[i] - h[0], v[i + 1] - h[1], v[i + 2] - h[2]]);
+      out.push([p[0] + t[0], p[1] + t[1], p[2] + t[2], v[i + 3]]);
+    }
   };
+  const ancestors = new Set<number>();
   const walk = (id: number, rot: Mat, t: number[]) => {
-    const n = nodes.get(id); if (!n) return;
-    if (n.kind === 'trn') { const tt = apply(rot, n.t!); walk(n.child!, mul(rot, n.r!), [t[0] + tt[0], t[1] + tt[1], t[2] + tt[2]]); }
-    else if (n.kind === 'grp') for (const c of n.children!) walk(c, rot, t);
-    else for (const m of n.models!) if (sizes[m]) place(m, rot, t);
+    const node = nodes.get(id);
+    checkVox(node && !ancestors.has(id), 'scene tree');
+    ancestors.add(id);
+    if (node.kind === 'nTRN') {
+      if (!node.hidden && !hiddenLayers.has(node.layer)) {
+        const tt = apply(rot, node.t);
+        walk(node.child, mul(rot, node.r), [t[0] + tt[0], t[1] + tt[1], t[2] + tt[2]]);
+      }
+    } else if (node.kind === 'nGRP') {
+      for (const c of node.children) walk(c, rot, t);
+    } else place(node.model, rot, t);
+    ancestors.delete(id);
   };
-  if (nodes.has(0)) walk(0, IDENTITY, [0, 0, 0]);
-  else voxels.forEach((v, m) => { const [sx, sy, sz] = sizes[m]; for (let i = 0; i < v.length; i += 4) out.push([v[i] - Math.floor(sx / 2), v[i + 1] - Math.floor(sy / 2), v[i + 2] - Math.floor(sz / 2), v[i + 3]]); }); // (an old file: no scene, one or more models at the origin)
+  if (nodes.size) walk(0, IDENTITY, [0, 0, 0]);
+  // Before scene nodes, a PACK animation stored one full model per frame.
+  else if (pack) place(Math.min(frame, pack - 1), IDENTITY, [0, 0, 0]);
+  else voxels.forEach((_, m) => place(m, IDENTITY, [0, 0, 0]));
   if (!out.length) return new VoxelModel();
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const p of out) for (let k = 0; k < 3; k++) { if (p[k] < lo[k]) lo[k] = p[k]; if (p[k] > hi[k]) hi[k] = p[k]; }
