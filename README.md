@@ -1,11 +1,15 @@
-<h1 align="center">voxel-sprites</h1>
+# Voxel Sprites is retired
 
-<p align="center"><b>Pixel art from every angle. No drawing.</b><br />
-Build a model from blocks, in code or in <a href="https://ephtracy.github.io">MagicaVoxel</a>, and get crisp, hand-shaded pixel sprites back: turned any way you need, with shadows, color swaps and a sun that moves through the day.</p>
+I stopped maintaining Voxel Sprites on December 28, 2026. The hosted demo has closed.
+You can keep using your installed version.
 
-<p align="center"><img src="media/village.gif" width="840" alt="A pixel-art village: cottages, trees, a well, villagers, hens and two cars driving round a dirt road, all baked from block models" /></p>
+[Version 0.2.0](https://github.com/cameronspears/voxel-sprites/releases/tag/v0.2.0) is the final release.
+You can still [install the package](#install) and [run the demo on your computer](#the-demo).
 
-<p align="center">Everything above is baked in the browser from block models. <a href="https://cameronspears.github.io/voxel-sprites/demo/"><b>Try the demo</b></a></p>
+Voxel Sprites turns block models into pixel art from several angles.
+Build a model in code or load a file from [MagicaVoxel](https://ephtracy.github.io).
+
+<p align="center"><img src="media/village.gif" width="840" alt="A pixel-art village with cottages, trees, a well, villagers, hens, and two cars, all made from blocks" /></p>
 
 ---
 
@@ -23,8 +27,11 @@ It works two ways. In a **browser game**, bake sprites at load time and draw the
 
 ## Install
 
+For a new copy, install the final [npm release](https://www.npmjs.com/package/voxel-sprites) and three.js.
+npm will warn you that Voxel Sprites is deprecated. The install still works.
+
 ```bash
-npm install voxel-sprites three
+npm install voxel-sprites@0.2.0 three
 ```
 
 [three.js](https://threejs.org) does the drawing while sprites bake, and is a peer dependency. Nothing else is needed at run time: sprites are plain canvases.
@@ -80,22 +87,23 @@ const { image, data } = spriteSheet({ red, teal }, { image: 'units.png' });
 // Frames are named red_0, red_1, … teal_0, … (0 faces east, then clockwise), each with its anchor.
 ```
 
-The demo page does all of this with buttons, no code needed: pick a model or drop in a .vox file, set the angles and colors, and download the sheet.
+In the [local demo](#the-demo), choose a model or drop in a `.vox` file, set the angles and colors, and download the sheet.
 
 <p align="center"><img src="media/icons.png" width="696" alt="Inventory icons baked from block models: a sword, potions, gems, a chest, a mushroom and a crate, and one gem model in seven colors" /></p>
 
 ## The demo
 
-The [demo](https://cameronspears.github.io/voxel-sprites/demo/) has the village above, the sprite sheet maker and the icon set. It runs in your browser, nothing to install.
-
-To change it, its code is in [`demo/`](demo). Run it on your own computer with:
+The [demo](demo) includes the village, the sprite sheet maker, and the icon set.
+With [Node.js 22.12 or newer](https://nodejs.org/) and Git installed, run these commands.
 
 ```bash
-npm install
+git clone https://github.com/cameronspears/voxel-sprites.git
+cd voxel-sprites
+npm ci
 npm run dev
 ```
 
-Then open http://localhost:5201.
+Then open [localhost:5201](http://localhost:5201). Press Ctrl+C in the terminal to stop the server.
 
 ## API
 
@@ -206,7 +214,8 @@ MagicaVoxel uses z for height. Here, y is up. The renderer treats east (+x) as f
 
 ## Origin
 
-voxel-sprites was pulled out of [Ground Rules](https://ground-rules-xi.vercel.app), a browser strategy game whose units, buildings and trees are all baked this way.
+Voxel Sprites grew out of [Ground Rules](https://ground-rules-xi.vercel.app).
+The game uses [its own drawing code](https://github.com/cameronspears/ground-rules/blob/2bfa7939006d680b21a19a91903247e5360e4c91/src/bake.ts) and remains playable.
 
 ## License
 
