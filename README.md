@@ -24,7 +24,7 @@ It works two ways. In a **browser game**, bake sprites at load time and draw the
 ## Install
 
 ```bash
-npm install https://github.com/cameronspears/voxel-sprites/releases/download/v0.2.0/voxel-sprites-0.2.0.tgz three
+npm install voxel-sprites three
 ```
 
 [three.js](https://threejs.org) does the drawing while sprites bake, and is a peer dependency. Nothing else is needed at run time: sprites are plain canvases.
